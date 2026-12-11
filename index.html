@@ -152,6 +152,10 @@ fieldset.fld legend i{color:var(--bad);font-style:normal}
 .ck input{width:18px;height:18px;accent-color:var(--teal);margin:0;cursor:pointer}
 .ck:has(input:checked){border-color:var(--teal);background:var(--teal-soft);color:var(--teal-deep);font-weight:600}
 .ck:has(input:disabled){opacity:.6;cursor:not-allowed}
+.hubst{font-size:12.5px;font-weight:600}
+.hubst.ok{color:var(--teal-deep)}
+.hubst.no{color:var(--bad)}
+.hubmail{font-size:12px;color:var(--muted)}
 .grid2.wide{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
 @media (max-width:640px){.grid2.wide{grid-template-columns:minmax(0,1fr)}}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
@@ -206,7 +210,10 @@ fieldset.fld legend i{color:var(--bad);font-style:normal}
           <div class="checks" id="subChecks"></div>
         </fieldset>
         <label class="fld" id="hubWrap" hidden><span>Hub name <i>*</i></span>
-          <input type="text" id="inHub" maxlength="100" placeholder="Type the hub name">
+          <input type="text" id="inHub" maxlength="100" placeholder="Type the hub name, e.g. BDI_BidadiSD_SCC" list="hubList" autocomplete="off">
+          <datalist id="hubList"></datalist>
+          <small class="hubst" id="hubSt"></small>
+          <small class="hubmail" id="hubMail"></small>
         </label>
       </div>
       <div class="fld"><span>AWB file <i>*</i></span>
@@ -285,6 +292,16 @@ table.pv td.um{color:var(--warn)}
     <p class="more" id="pvNote"></p>
   </div>
 </section>
+
+<!-- ============ HUB NOT APPROVED POP-UP ============ -->
+<div class="modal-bg" id="hubModal" hidden>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="hubMTitle" aria-describedby="hubMText" style="max-width:560px">
+    <div class="mh"><span class="bang">!</span><div><h2 id="hubMTitle">RTO instruction not received</h2></div></div>
+    <p id="hubMText" style="margin:12px 0 6px"></p>
+    <p class="more" id="hubMRef"></p>
+    <div class="actions"><button class="btn" type="button" id="btnHubClose">OK</button></div>
+  </div>
+</div>
 
 <!-- ============ REJECTED FILE POP-UP ============ -->
 <style>
@@ -371,6 +388,8 @@ function demoApi(action, d) {
     if (action === 'requestOtp') resolve({ ok: true, message: 'Preview mode: enter 123456 as the OTP.' });
     else if (action === 'verifyOtp') resolve(d.otp === '123456' ? { ok: true, token: 'demo', email: d.email, name: '', dc: 'Bangalore DC' } : { ok: false, message: 'That OTP doesn’t match. In preview mode it is 123456.' });
     else if (action === 'me') resolve({ ok: true, email: store.get('rto_email') || 'you@shadowfax.in', name: '', dc: 'Bangalore DC' });
+    else if (action === 'hubs') resolve({ ok: true, mail: { subject: 'Middle Mile | Forward and Reverse | Shipments to be Hold & Capping Connection | Dispatch Plan | 10-12-2026', subjectDate: '10-12-2026', from: 'rohan.chavan@shadowfax.in', received: '10 Dec 2026, 06:12 pm' },
+      hubs: [['BDI_BidadiSD_SCC', 'Mark RTO - VBO', 'Bangalore DC', '-'], ['BLR_DevanahalliMD_SCC', 'Mark RTO - VBO', 'Bangalore DC', '-'], ['BLR_Rajanakunte_OPMH', 'Mark RTO - VBO', 'Bangalore DC', '-'], ['PON_PonneriMR_SCC', 'Mark RTO - VBO', 'Chennai DC', '-'], ['BLR_Chamrajpet', 'Capping Connection', 'Bangalore DC', 'Space issue']] });
     else if (action === 'pivot') resolve({ ok: true, rows: demoPivot(), asOf: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) });
     else if (action === 'upload') resolve({ ok: true, saved: d.rows.length, total: Math.min((d.chunk + 1) * CHUNK, d.meta.totalRows), uploadedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
     else resolve({ ok: true });
@@ -484,11 +503,56 @@ $('selReason').addEventListener('change', () => {
   $('subWrap').hidden = !list;
   $('hubWrap').hidden = list !== null;
   $('subChecks').innerHTML = (list || []).map(s => '<label class="ck"><input type="checkbox" value="' + esc(s) + '">' + esc(s) + '</label>').join('');
-  if (list === null) setTimeout(() => $('inHub').focus(), 0);
+  if (list === null) { setTimeout(() => $('inHub').focus(), 0); loadHubs(); }
   check();
 });
 $('subChecks').addEventListener('change', check);
-$('inHub').addEventListener('input', check);
+$('inHub').addEventListener('input', () => { hubStatus(); check(); });
+
+/* ---------- Hub Closed: check against the latest Dispatch Plan mail ---------- */
+const HUBS = { data: null, at: 0, loading: null };
+const RTO_RE = /\bRTO\b/i;
+const hubKey = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function loadHubs(force) {
+  if (!force && HUBS.data && Date.now() - HUBS.at < 10 * 60000) return Promise.resolve(HUBS.data);
+  if (HUBS.loading) return HUBS.loading;
+  $('hubMail').textContent = 'Loading hub RTO instructions from the latest Dispatch Plan mail…';
+  HUBS.loading = api('hubs').then(r => {
+    if (!r.ok) throw new Error(r.message || 'Could not load hub instructions.');
+    HUBS.data = r; HUBS.at = Date.now();
+    $('hubList').innerHTML = (r.hubs || []).filter(h => RTO_RE.test(h[1])).map(h => '<option value="' + esc(h[0]) + '">' + esc(h[2]) + '</option>').join('');
+    $('hubMail').textContent = r.mail ? 'Checked against the Dispatch Plan mail of ' + r.mail.subjectDate + ' (from ' + r.mail.from + ', received ' + r.mail.received + ').' : 'The latest Dispatch Plan mail could not be found.';
+    hubStatus();
+    return r;
+  }).catch(e => { $('hubMail').textContent = e.message; return null; }).finally(() => { HUBS.loading = null; });
+  return HUBS.loading;
+}
+// {ok:true, hub, plan, loc} | {ok:false, message} | null when the list isn't loaded
+function hubVerdict(name) {
+  const d = HUBS.data;
+  if (!d || !d.mail) return null;
+  const k = hubKey(name), m = (d.hubs || []).filter(h => hubKey(h[0]) === k), rto = m.find(h => RTO_RE.test(h[1]));
+  if (rto) return { ok: true, hub: rto[0], plan: rto[1], loc: rto[2] };
+  return { ok: false, message: 'The RTO instruction for hub “' + name + '” is yet to come in the latest Dispatch Plan mail (' + d.mail.subjectDate + ').' +
+    (m.length ? ' In that mail this hub is marked “' + m[0][1] + '”, not for RTO.' : '') +
+    ' Hence, drop a separate mail regarding RTO marking with approvals from your CAM and Sales team.' };
+}
+function hubStatus() {
+  const el = $('hubSt'), name = $('inHub').value.trim();
+  const v = name ? hubVerdict(name) : null;
+  if (!v) { el.textContent = ''; el.className = 'hubst'; return; }
+  el.className = 'hubst ' + (v.ok ? 'ok' : 'no');
+  el.textContent = v.ok ? '✓ RTO instruction found: ' + v.plan + ' (' + v.loc + ')' : '✗ No RTO instruction for this hub in the latest mail';
+}
+function showHubModal(message, mail) {
+  $('hubMText').textContent = message;
+  $('hubMRef').textContent = mail && mail.subject ? 'Mail checked: “' + mail.subject + '” from ' + mail.from + '.' : '';
+  $('hubModal').hidden = false;
+  setTimeout(() => $('btnHubClose').focus(), 0);
+}
+$('btnHubClose').addEventListener('click', () => { $('hubModal').hidden = true; $('inHub').focus(); });
+$('hubModal').addEventListener('click', e => { if (e.target === $('hubModal')) $('hubModal').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('hubModal').hidden) $('hubModal').hidden = true; });
 
 function meta() {
   const reason = $('selReason').value, list = REASONS[reason];
@@ -656,6 +720,12 @@ function newUploadId() {
 $('btnSubmit').addEventListener('click', async () => {
   if (!check() || S.busy) return;
   const m = meta(), n = S.rows.length, chunks = Math.ceil(n / CHUNK);
+  if (m.reason === 'Hub Closed RTO Marking') {
+    await loadHubs();
+    const v = hubVerdict(m.hubName);
+    if (v && !v.ok) { showHubModal(v.message, HUBS.data.mail); return; }   // the server checks again on save
+    if (v && v.ok) { m.hubName = v.hub; $('inHub').value = v.hub; }
+  }
   if (!S.uploadId) S.uploadId = newUploadId();
   S.busy = true; lockForm(true); $('btnSubmit').disabled = true; $('btnSubmit').textContent = 'Uploading…';
   say($('upMsg'), ''); $('prog').classList.add('on');
@@ -671,6 +741,10 @@ $('btnSubmit').addEventListener('click', async () => {
       });
       if (!r.ok) {
         if (r.error === 'auth') { S.busy = false; signOut('Your session expired. Sign in again, then re-upload the file.'); return; }
+        if (r.error === 'hub_not_approved') {
+          S.busy = false; lockForm(false); $('btnSubmit').textContent = 'Upload & save'; $('prog').classList.remove('on'); check();
+          showHubModal(r.message, r.mail); return;
+        }
         throw new Error(r.message || 'The server did not accept the upload.');
       }
       S.nextChunk = c + 1; last = r;
