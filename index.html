@@ -202,6 +202,9 @@ fieldset.fld legend i{color:var(--bad);font-style:normal}
       <h2>Upload AWBs for RTO marking</h2>
       <p class="muted">Choose why these AWBs need RTO marking, then upload the file.</p>
       <div class="dcchip" id="dcChip"></div>
+      <label class="fld" id="dcPick" hidden style="max-width:420px"><span>DC you are uploading for <i>*</i></span>
+        <select id="selDc"><option value="">Select DC</option></select>
+      </label>
       <div class="grid2 wide">
         <label class="fld"><span>Reason for RTO marking <i>*</i></span>
           <select id="selReason"><option value="">Select reason</option></select>
@@ -345,7 +348,7 @@ const MAX_AWBS = 50000;      // per upload
 const MAX_MB = 15;
 
 /* ---------- state + helpers ---------- */
-const S = { token: null, email: '', name: '', dc: '', rej: null, otpEmail: '', rows: [], file: '', stats: null, uploadId: null, nextChunk: 0, busy: false };
+const S = { token: null, email: '', name: '', dc: '', dcs: [], rej: null, otpEmail: '', rows: [], file: '', stats: null, uploadId: null, nextChunk: 0, busy: false };
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Number(n).toLocaleString('en-IN');
@@ -386,8 +389,8 @@ async function api(action, data) {
 function demoApi(action, d) {
   return new Promise(resolve => setTimeout(() => {
     if (action === 'requestOtp') resolve({ ok: true, message: 'Preview mode: enter 123456 as the OTP.' });
-    else if (action === 'verifyOtp') resolve(d.otp === '123456' ? { ok: true, token: 'demo', email: d.email, name: '', dc: 'Bangalore DC' } : { ok: false, message: 'That OTP doesn’t match. In preview mode it is 123456.' });
-    else if (action === 'me') resolve({ ok: true, email: store.get('rto_email') || 'you@shadowfax.in', name: '', dc: 'Bangalore DC' });
+    else if (action === 'verifyOtp') resolve(d.otp === '123456' ? { ok: true, token: 'demo', email: d.email, name: '', dcs: /rajan/.test(d.email) ? ['OneNCR DC', 'NCR Tauru DC'] : ['Bangalore DC'] } : { ok: false, message: 'That OTP doesn’t match. In preview mode it is 123456.' });
+    else if (action === 'me') resolve({ ok: true, email: store.get('rto_email') || 'you@shadowfax.in', name: '', dcs: /rajan/.test(store.get('rto_email') || '') ? ['OneNCR DC', 'NCR Tauru DC'] : ['Bangalore DC'] });
     else if (action === 'hubs') resolve({ ok: true, mail: { subject: 'Middle Mile | Forward and Reverse | Shipments to be Hold & Capping Connection | Dispatch Plan | 10-12-2026', subjectDate: '10-12-2026', from: 'rohan.chavan@shadowfax.in', received: '10 Dec 2026, 06:12 pm' },
       hubs: [['BDI_BidadiSD_SCC', 'Mark RTO - VBO', 'Bangalore DC', '-'], ['BLR_DevanahalliMD_SCC', 'Mark RTO - VBO', 'Bangalore DC', '-'], ['BLR_Rajanakunte_OPMH', 'Mark RTO - VBO', 'Bangalore DC', '-'], ['PON_PonneriMR_SCC', 'Mark RTO - VBO', 'Chennai DC', '-'], ['BLR_Chamrajpet', 'Capping Connection', 'Bangalore DC', 'Space issue']] });
     else if (action === 'pivot') resolve({ ok: true, rows: demoPivot(), asOf: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) });
@@ -436,9 +439,13 @@ document.addEventListener('click', e => {
 
 /* ---------- login ---------- */
 function signedIn(r) {
-  S.email = r.email; S.name = r.name || ''; S.dc = r.dc || '';
+  S.email = r.email; S.name = r.name || '';
+  S.dcs = r.dcs || (r.dc ? [r.dc] : []); S.dc = S.dcs.length === 1 ? S.dcs[0] : '';
+  const multi = S.dcs.length > 1;
+  $('dcChip').hidden = multi; $('dcPick').hidden = !multi;
   $('dcChip').textContent = S.dc ? 'DC: ' + S.dc : 'DC not mapped to your email yet';
   $('dcChip').classList.toggle('none', !S.dc);
+  $('selDc').innerHTML = '<option value="">Select DC</option>' + S.dcs.map(d => '<option>' + esc(d) + '</option>').join('');
   store.set('rto_token', S.token); store.set('rto_email', S.email);
   $('userChip').innerHTML = 'Signed in as <b>' + esc(S.email) + '</b>';
   $('hello').innerHTML = 'Welcome' + (S.name ? ', <b>' + esc(S.name) + '</b>' : '') + '. What would you like to do?';
@@ -507,6 +514,7 @@ $('selReason').addEventListener('change', () => {
   check();
 });
 $('subChecks').addEventListener('change', check);
+$('selDc').addEventListener('change', check);
 $('inHub').addEventListener('input', () => { hubStatus(); check(); });
 
 /* ---------- Hub Closed: check against the latest Dispatch Plan mail ---------- */
@@ -557,16 +565,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('hubMod
 function meta() {
   const reason = $('selReason').value, list = REASONS[reason];
   const picked = [...document.querySelectorAll('#subChecks input:checked')].map(c => c.value);
-  return { reason, subCategory: list ? picked.join(', ') : '', hubName: list === null ? $('inHub').value.trim() : '' };
+  return { reason, subCategory: list ? picked.join(', ') : '', hubName: list === null ? $('inHub').value.trim() : '', dc: (S.dcs || []).length > 1 ? $('selDc').value : S.dc };
 }
 function check() {
   const m = meta(), list = REASONS[m.reason];
-  const ok = !!m.reason && (list ? !!m.subCategory : !!m.hubName) && S.rows.length > 0;
+  const ok = !!m.reason && (list ? !!m.subCategory : !!m.hubName) && S.rows.length > 0 && ((S.dcs || []).length < 2 || !!m.dc);
   $('btnSubmit').disabled = !ok || S.busy;
   return ok;
 }
 function lockForm(on) {
-  ['selReason', 'inHub', 'inFile'].forEach(id => { $(id).disabled = on; });
+  ['selReason', 'inHub', 'inFile', 'selDc'].forEach(id => { $(id).disabled = on; });
   document.querySelectorAll('#subChecks input').forEach(c => { c.disabled = on; });
   $('drop').classList.toggle('locked', on);
   $('btnClear').disabled = S.busy;
@@ -764,7 +772,7 @@ function showDone(m, r) {
   const n = S.rows.length;
   $('doneTitle').textContent = fmt(r && r.total != null ? r.total : n) + ' AWBs saved for RTO marking';
   const rows = [['Upload ID', S.uploadId], ['Reason', m.reason]];
-  rows.push(['DC', S.dc || 'Not mapped yet']);
+  rows.push(['DC', m.dc || 'Not mapped yet']);
   if (m.subCategory) rows.push(['Sub-category', m.subCategory]);
   if (m.hubName) rows.push(['Hub name', m.hubName]);
   rows.push(['File', S.file], ['Uploaded by', S.email], ['Uploaded at', (r && r.uploadedAt) || '']);
