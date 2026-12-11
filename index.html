@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTO Marking Dashboard</title>
+<meta name="claude:search" content="Sign-in and upload page for an RTO marking dashboard. A user signs in with an email OTP, picks between uploading AWBs for RTO marking or opening the RTO marking dashboard, then chooses a reason and sub-category and uploads an Excel or CSV of AWB numbers with reasons. Light teal and lime theme, like a logistics operations portal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Shadowfax light theme — same tokens as the Pendency Dashboard. */
+:root{
+  --bg:#F4F8F6; --panel:#FFFFFF; --ink:#0F2F29; --muted:#5A706B; --line:#DCE6E2; --line-strong:#C3D3CD;
+  --teal:#008771; --teal-deep:#00624F; --teal-soft:#E3F2EE; --lime:#D4D026; --lime-soft:#F5F4CF;
+  --bad:#B4321F; --bad-soft:#FBE9E5; --warn:#8A6A00; --warn-soft:#FFF8E5;
+  --font-display:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+  --font-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column;overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.inner{max-width:1120px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+header.top{background:var(--panel);border-bottom:3px solid var(--lime)}
+header.top .inner{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-block:18px 14px}
+.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:600}
+h1{font-family:var(--font-display);font-weight:700;font-size:clamp(22px,2.4vw,30px);margin:2px 0 0;letter-spacing:-.01em}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip b{color:var(--ink);font-weight:600}
+.demo-bar{background:var(--lime-soft);border-bottom:1px solid #E6E39A;color:#5B5800;font-size:13px;padding:8px 16px;text-align:center}
+
+/* common */
+main{flex:1;padding-block:28px 48px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(15,47,41,.04),0 8px 24px rgba(15,47,41,.05)}
+h2{font-family:var(--font-display);font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+.muted{color:var(--muted);margin:0 0 18px}
+.btn{appearance:none;border:1px solid var(--teal);background:var(--teal);color:#fff;border-radius:9px;padding:10px 16px;min-height:44px;font:600 14px var(--font-ui);cursor:pointer;white-space:nowrap;transition:background .15s}
+.btn:hover{background:var(--teal-deep);border-color:var(--teal-deep)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:var(--panel);color:var(--teal-deep)}
+.btn.ghost:hover{background:var(--teal-soft)}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px}
+.btn.wide{width:100%}
+.link{appearance:none;border:0;background:none;color:var(--teal-deep);font:600 13.5px var(--font-ui);padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.link:disabled{color:var(--muted);cursor:not-allowed;text-decoration:none}
+button:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-within{outline:2px solid var(--teal);outline-offset:2px}
+.fld{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.fld>span{font-size:13px;font-weight:600;color:var(--ink)}
+.fld>span i{color:var(--bad);font-style:normal}
+input[type=email],input[type=text],input:not([type]),select{font:16px var(--font-ui);color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:9px;padding:10px 12px;min-height:44px;width:100%}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:36px}
+input:disabled,select:disabled{background:var(--bg);color:var(--muted)}
+.msg{font-size:13.5px;border-radius:9px;padding:0;margin-top:4px}
+.msg:not(:empty){padding:10px 12px;border:1px solid var(--line-strong);background:var(--bg)}
+.msg.ok{border-color:#9FD3C7;background:var(--teal-soft);color:var(--teal-deep)}
+.msg.err{border-color:#EBB8AD;background:var(--bad-soft);color:var(--bad)}
+.back{appearance:none;border:0;background:none;color:var(--teal-deep);font:600 14px var(--font-ui);padding:8px 0;margin-bottom:10px;cursor:pointer;min-height:44px}
+.view{animation:in .25s ease both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap"><div class="inner">
+  <div><div class="eyebrow">Shadowfax · Trust &amp; Safety</div><h1 id="appTitle">RTO Marking Dashboard</h1></div>
+  <div class="meta" id="hdrMeta" hidden><span class="chip" id="userChip"></span><button class="btn ghost sm" id="btnOut" type="button">Sign out</button></div>
+</div></div></header>
+<div class="demo-bar" id="demoBar" hidden>Preview mode — not connected to the Google Sheet yet. Any email works, the OTP is <b>123456</b>, and uploads are not saved.</div>
+
+<main class="wrap"><div class="inner">
+
+<!-- ============ LOGIN ============ -->
+<style>
+.login-wrap{display:grid;place-items:center;min-height:min(62vh,560px)}
+.login{width:min(420px,100%);padding:28px 26px}
+.login .sentto{font-size:13.5px;color:var(--muted);margin:0 0 14px}
+.login .sentto b{color:var(--ink)}
+.otp{letter-spacing:.4em;font-weight:600;text-align:center}
+.login .row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+</style>
+<section id="vLogin" class="view" hidden>
+  <div class="login-wrap"><div class="card login">
+    <h2>Sign in</h2>
+    <p class="muted">Enter your work email ID. We'll send a 6-digit OTP to your inbox.</p>
+    <form id="fEmail" novalidate>
+      <label class="fld"><span>Email ID</span><input type="email" id="inEmail" autocomplete="email" placeholder="name@shadowfax.in" required></label>
+      <button class="btn wide" id="btnSend" type="submit">Send OTP</button>
+    </form>
+    <form id="fOtp" novalidate hidden>
+      <p class="sentto">OTP sent to <b id="otpTo"></b></p>
+      <label class="fld"><span>OTP</span><input class="otp" id="inOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
+      <button class="btn wide" id="btnVerify" type="submit">Verify &amp; sign in</button>
+      <div class="row"><button type="button" class="link" id="btnChange">Use a different email</button><button type="button" class="link" id="btnResend">Resend OTP</button></div>
+    </form>
+    <div class="msg" id="loginMsg" role="status" aria-live="polite"></div>
+  </div></div>
+</section>
+
+<!-- ============ HOME (two buttons) ============ -->
+<style>
+.home{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:min(60vh,540px);gap:22px;text-align:center}
+.hello{font-size:15px;color:var(--muted);margin:0}
+.hello b{color:var(--ink)}
+.launch{display:grid;grid-template-columns:repeat(2,minmax(0,300px));gap:20px;justify-content:center;width:100%}
+@media (max-width:640px){.launch{grid-template-columns:minmax(0,1fr)}}
+.tile{appearance:none;cursor:pointer;text-align:left;background:var(--panel);border:1px solid var(--line-strong);border-radius:16px;padding:24px 22px 22px;display:flex;flex-direction:column;gap:8px;font-family:var(--font-ui);color:var(--ink);box-shadow:0 1px 2px rgba(15,47,41,.05);transition:transform .15s,box-shadow .15s,border-color .15s;min-height:190px}
+.tile:hover{transform:translateY(-2px);border-color:var(--teal);box-shadow:0 12px 28px rgba(0,98,79,.13)}
+.tile .ic{width:48px;height:48px;border-radius:12px;background:var(--teal-soft);display:grid;place-items:center;margin-bottom:6px}
+.tile .ic svg{width:26px;height:26px;stroke:var(--teal-deep);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tile .t{font-family:var(--font-display);font-weight:700;font-size:20px;line-height:1.2}
+.tile .s{font-size:13.5px;color:var(--muted)}
+.tile .go{margin-top:auto;font-size:13px;font-weight:600;color:var(--teal-deep)}
+</style>
+<section id="vHome" class="view" hidden>
+  <div class="home">
+    <p class="hello" id="hello"></p>
+    <div class="launch">
+      <button class="tile" type="button" data-go="upload">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+        <span class="t">Upload AWBs for RTO marking</span>
+        <span class="s">Pick the reason and upload an Excel or CSV of AWB numbers with their reasons.</span>
+        <span class="go">Open →</span>
+      </button>
+      <button class="tile" type="button" data-go="dashboard">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg></span>
+        <span class="t">RTO marking dashboard</span>
+        <span class="s">Track AWBs submitted for RTO marking across the network.</span>
+        <span class="go">Open →</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ UPLOAD ============ -->
+<style>
+.up{padding:26px 26px 24px;max-width:860px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}.up{padding:20px 16px}}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;border:2px dashed var(--line-strong);border-radius:12px;background:var(--bg);padding:26px 16px;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--teal);background:var(--teal-soft)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop .big{font-weight:600}
+.drop .big u{color:var(--teal-deep)}
+.drop .hint{font-size:12.5px;color:var(--muted)}
+.drop.locked{pointer-events:none;opacity:.6}
+.filebar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 10px}
+.filebar .fn{font-weight:600;overflow-wrap:anywhere}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.stat{border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;background:var(--teal-soft);color:var(--teal-deep);font-variant-numeric:tabular-nums}
+.stat.w{background:var(--warn-soft);color:var(--warn);border:1px solid #EED9A0}
+.stat.n{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{background:#E9EFED;font-weight:600;font-size:12.5px}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.n{color:var(--muted);width:44px;font-variant-numeric:tabular-nums}
+.tbl td.awb{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+.tbl td.blank{color:var(--warn);font-style:italic}
+.more{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:18px}
+.prog{flex:1 1 200px;display:none;flex-direction:column;gap:5px}
+.prog.on{display:flex}
+.prog .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog .bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .3s}
+.prog span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.done{text-align:center;padding:10px 0 4px}
+.done .tick{width:56px;height:56px;border-radius:50%;background:var(--teal-soft);display:grid;place-items:center;margin:0 auto 12px}
+.done .tick svg{width:28px;height:28px;stroke:var(--teal-deep);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.done dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;text-align:left;max-width:520px;margin:18px auto;font-size:14px}
+.done dt{color:var(--muted)}
+.done dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.done .actions{justify-content:center}
+</style>
+<section id="vUpload" class="view" hidden>
+  <button class="back" type="button" data-go="home">← Back</button>
+  <div class="card up">
+    <div id="upForm">
+      <h2>Upload AWBs for RTO marking</h2>
+      <p class="muted">Choose why these AWBs need RTO marking, then upload the file.</p>
+      <div class="grid2">
+        <label class="fld"><span>Reason for RTO marking <i>*</i></span>
+          <select id="selReason"><option value="">Select reason</option></select>
+        </label>
+        <label class="fld" id="subWrap" hidden><span>Sub-category <i>*</i></span>
+          <select id="selSub"><option value="">Select sub-category</option></select>
+        </label>
+        <label class="fld" id="hubWrap" hidden><span>Hub name <i>*</i></span>
+          <input type="text" id="inHub" maxlength="100" placeholder="Type the hub name">
+        </label>
+      </div>
+      <div class="fld"><span>AWB file <i>*</i></span>
+        <label class="drop" id="drop">
+          <input type="file" id="inFile" accept=".xlsx,.xls,.csv" aria-label="Choose an Excel or CSV file">
+          <span class="big">Drop an Excel or CSV file here, or <u>browse</u></span>
+          <span class="hint">Needs two columns: <b>AWB Number</b> and <b>Reason</b> (first sheet is read)</span>
+        </label>
+        <div id="tplRow"><button type="button" class="link" id="btnTpl">Get the file template</button></div>
+      </div>
+      <div id="preview" hidden>
+        <div class="filebar"><span class="fn" id="pvName"></span><button type="button" class="link" id="btnClear">Remove file</button></div>
+        <div class="stats" id="pvStats"></div>
+        <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>AWB Number</th><th>Reason</th></tr></thead><tbody id="pvBody"></tbody></table></div>
+        <p class="more" id="pvMore"></p>
+      </div>
+      <div class="msg" id="upMsg" role="status" aria-live="polite"></div>
+      <div class="actions">
+        <button class="btn" type="button" id="btnSubmit" disabled>Upload &amp; save</button>
+        <div class="prog" id="prog"><div class="bar"><i id="progBar"></i></div><span id="progTxt"></span></div>
+      </div>
+    </div>
+    <div id="upDone" class="done" hidden>
+      <div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h2 id="doneTitle"></h2>
+      <dl id="doneList"></dl>
+      <div class="actions"><button class="btn" type="button" id="btnAgain">Upload another file</button><button class="btn ghost" type="button" data-go="home">Back to home</button></div>
+    </div>
+  </div>
+  <div class="card up" id="tplCard" hidden style="margin-top:14px">
+    <h2 style="font-size:18px">File template</h2>
+    <p class="muted" style="margin-bottom:10px">Copy this into Excel or a CSV file. Keep the two headers in the first row, then one AWB per row.</p>
+    <table class="tbl" style="max-width:460px"><thead><tr><th>AWB Number</th><th>Reason</th></tr></thead><tbody><tr><td class="awb">SF1234567890</td><td>Orphan found at PS area</td></tr><tr><td class="awb">SF1234567891</td><td>Hub closed – no reattempt</td></tr></tbody></table>
+    <div class="actions" style="margin-top:12px"><button class="btn ghost sm" type="button" id="btnTplCopy">Copy headers</button><button class="btn ghost sm" type="button" id="btnTplDl">Download CSV</button></div>
+  </div>
+</section>
+
+<!-- ============ DASHBOARD (logic to follow) ============ -->
+<section id="vDash" class="view" hidden>
+  <button class="back" type="button" data-go="home">← Back</button>
+  <div class="card up" style="text-align:center;padding:48px 24px;max-width:none">
+    <h2>RTO marking dashboard</h2>
+    <p class="muted" style="margin:6px auto 0;max-width:460px">This view is being set up. Every upload is already being saved to the Google Sheet, so the dashboard will show them once its logic is added.</p>
+  </div>
+</section>
+
+</div></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+/* ---------- CONFIG ---------- */
+// Paste your Apps Script web app URL here (ends in /exec). Leave blank to run the preview mode.
+const API_URL = '';
+const DEMO = !API_URL;
+const REASONS = {
+  'Exception Salvaging RTO Marking': ['Orphan Salvaged', 'Empty Salvaged', 'Damage Salvaging', 'Taping'],
+  'Hub Closed RTO Marking': null   // null = type the hub name instead of picking a sub-category
+};
+const CHUNK = 3000;          // AWBs sent per request
+const MAX_AWBS = 50000;      // per upload
+const MAX_MB = 15;
+
+/* ---------- state + helpers ---------- */
+const S = { token: null, email: '', name: '', otpEmail: '', rows: [], file: '', stats: null, uploadId: null, nextChunk: 0, busy: false };
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n).toLocaleString('en-IN');
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+function say(el, text, kind) { el.className = 'msg' + (kind ? ' ' + kind : ''); el.textContent = text || ''; }
+
+async function api(action, data) {
+  if (DEMO) return demoApi(action, data || {});
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // plain text avoids a CORS preflight on Apps Script
+    body: JSON.stringify(Object.assign({ action, token: S.token }, data || {}))
+  });
+  if (!res.ok) throw new Error('Server returned ' + res.status);
+  return res.json();
+}
+function demoApi(action, d) {
+  return new Promise(resolve => setTimeout(() => {
+    if (action === 'requestOtp') resolve({ ok: true, message: 'Preview mode: enter 123456 as the OTP.' });
+    else if (action === 'verifyOtp') resolve(d.otp === '123456' ? { ok: true, token: 'demo', email: d.email, name: '' } : { ok: false, message: 'That OTP doesn’t match. In preview mode it is 123456.' });
+    else if (action === 'me') resolve({ ok: true, email: store.get('rto_email') || 'you@shadowfax.in', name: '' });
+    else if (action === 'upload') resolve({ ok: true, saved: d.rows.length, total: Math.min((d.chunk + 1) * CHUNK, d.meta.totalRows), uploadedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+    else resolve({ ok: true });
+  }, action === 'upload' ? 450 : 350));
+}
+
+/* ---------- views ---------- */
+const VIEWS = { home: 'vHome', upload: 'vUpload', dashboard: 'vDash' };
+function show(id) {
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== id;
+  $('hdrMeta').hidden = id === 'vLogin';
+  window.scrollTo(0, 0);
+}
+function go(name) {
+  if (!S.token) { show('vLogin'); return; }
+  if (!VIEWS[name]) name = 'home';
+  if (location.hash !== '#' + name) { try { history.pushState(null, '', '#' + name); } catch (e) {} }
+  show(VIEWS[name]);
+}
+window.addEventListener('popstate', () => { if (S.token) show(VIEWS[location.hash.slice(1)] || 'vHome'); });
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g && !S.busy) { e.preventDefault(); go(g.dataset.go); }
+});
+
+/* ---------- login ---------- */
+function signedIn(r) {
+  S.email = r.email; S.name = r.name || '';
+  store.set('rto_token', S.token); store.set('rto_email', S.email);
+  $('userChip').innerHTML = 'Signed in as <b>' + esc(S.email) + '</b>';
+  $('hello').innerHTML = 'Welcome' + (S.name ? ', <b>' + esc(S.name) + '</b>' : '') + '. What would you like to do?';
+  go(location.hash.slice(1) || 'home');
+}
+function showEmailStep(msg, kind) {
+  $('fEmail').hidden = false; $('fOtp').hidden = true;
+  say($('loginMsg'), msg, kind);
+  setTimeout(() => $('inEmail').focus(), 0);
+}
+async function requestOtp(email) {
+  const r = await api('requestOtp', { email });
+  if (!r.ok) { say($('loginMsg'), r.message || 'Could not send the OTP.', 'err'); return false; }
+  S.otpEmail = email;
+  $('otpTo').textContent = email;
+  $('fEmail').hidden = true; $('fOtp').hidden = false; $('inOtp').value = '';
+  say($('loginMsg'), r.message || 'OTP sent.', 'ok');
+  setTimeout(() => $('inOtp').focus(), 0);
+  return true;
+}
+$('fEmail').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('inEmail').value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say($('loginMsg'), 'Enter a valid email ID.', 'err'); return; }
+  const b = $('btnSend'); b.disabled = true; b.textContent = 'Sending OTP…';
+  try { await requestOtp(email); }
+  catch (err) { say($('loginMsg'), 'Could not reach the server. Check your connection and try again.', 'err'); }
+  finally { b.disabled = false; b.textContent = 'Send OTP'; }
+});
+$('inOtp').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+$('fOtp').addEventListener('submit', async e => {
+  e.preventDefault();
+  const otp = $('inOtp').value.trim();
+  if (!/^\d{6}$/.test(otp)) { say($('loginMsg'), 'Enter the 6-digit OTP from the email.', 'err'); return; }
+  const b = $('btnVerify'); b.disabled = true; b.textContent = 'Verifying…';
+  try {
+    const r = await api('verifyOtp', { email: S.otpEmail, otp });
+    if (!r.ok) { say($('loginMsg'), r.message || 'That OTP did not work.', 'err'); return; }
+    S.token = r.token; say($('loginMsg'), '');
+    signedIn(r);
+  } catch (err) { say($('loginMsg'), 'Could not reach the server. Check your connection and try again.', 'err'); }
+  finally { b.disabled = false; b.textContent = 'Verify & sign in'; }
+});
+$('btnChange').addEventListener('click', () => showEmailStep(''));
+$('btnResend').addEventListener('click', async () => {
+  const b = $('btnResend'); b.disabled = true;
+  try { await requestOtp(S.otpEmail); } catch (err) { say($('loginMsg'), 'Could not reach the server.', 'err'); }
+  setTimeout(() => { b.disabled = false; }, 30000);
+});
+function signOut(msg) {
+  if (S.token && !DEMO) api('logout').catch(() => {});
+  S.token = null; store.del('rto_token');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  show('vLogin'); showEmailStep(msg || '', msg ? 'err' : '');
+}
+$('btnOut').addEventListener('click', () => { if (!S.busy) signOut(); });
+
+/* ---------- upload form ---------- */
+$('selReason').innerHTML += Object.keys(REASONS).map(r => '<option>' + esc(r) + '</option>').join('');
+$('selReason').addEventListener('change', () => {
+  const list = REASONS[$('selReason').value];
+  $('subWrap').hidden = !list;
+  $('hubWrap').hidden = list !== null;
+  $('selSub').innerHTML = '<option value="">Select sub-category</option>' + (list || []).map(s => '<option>' + esc(s) + '</option>').join('');
+  if (list === null) setTimeout(() => $('inHub').focus(), 0);
+  check();
+});
+$('selSub').addEventListener('change', check);
+$('inHub').addEventListener('input', check);
+
+function meta() {
+  const reason = $('selReason').value, list = REASONS[reason];
+  return { reason, subCategory: list ? $('selSub').value : '', hubName: list === null ? $('inHub').value.trim() : '' };
+}
+function check() {
+  const m = meta(), list = REASONS[m.reason];
+  const ok = !!m.reason && (list ? !!m.subCategory : !!m.hubName) && S.rows.length > 0;
+  $('btnSubmit').disabled = !ok || S.busy;
+  return ok;
+}
+function lockForm(on) {
+  ['selReason', 'selSub', 'inHub', 'inFile'].forEach(id => { $(id).disabled = on; });
+  $('drop').classList.toggle('locked', on);
+  $('btnClear').disabled = S.busy;
+}
+
+// file reading
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && !$('inFile').disabled) readFile(f); });
+$('inFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; });
+
+function cellText(v) {
+  if (v == null) return '';
+  if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 0 }) : String(v);
+  return String(v).trim();
+}
+async function readFile(f) {
+  const msg = $('upMsg'); say(msg, '');
+  if (!/\.(xlsx|xls|csv)$/i.test(f.name)) { say(msg, 'Upload an Excel (.xlsx / .xls) or CSV file.', 'err'); return; }
+  if (f.size > MAX_MB * 1024 * 1024) { say(msg, 'This file is over ' + MAX_MB + ' MB. Split it and upload in parts.', 'err'); return; }
+  if (!window.XLSX) { say(msg, 'The file reader didn’t load. Check your internet connection and refresh the page.', 'err'); return; }
+  let wb;
+  try {
+    wb = /\.csv$/i.test(f.name)
+      ? XLSX.read(await f.text(), { type: 'string', raw: true })        // raw keeps long numeric AWBs as text
+      : XLSX.read(await f.arrayBuffer(), { type: 'array' });
+  } catch (e) { say(msg, 'Couldn’t read this file. Save it again as .xlsx or .csv and retry.', 'err'); return; }
+  const grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+
+  // header row = first row (of the top 10) that has an "AWB" column
+  let h = -1, ai = -1, ri = -1;
+  for (let i = 0; i < Math.min(10, grid.length); i++) {
+    const row = grid[i].map(c => String(c).trim().toLowerCase());
+    const a = row.findIndex(c => /awb/.test(c));
+    if (a > -1) { h = i; ai = a; ri = row.findIndex((c, j) => j !== a && /reason|remark/.test(c)); break; }
+  }
+  if (h < 0) { say(msg, 'No AWB column found. The first row needs headers like “AWB Number” and “Reason”.', 'err'); return; }
+  if (ri < 0) { say(msg, 'Found the AWB column but no Reason column. Add a column headed “Reason”.', 'err'); return; }
+
+  const seen = new Set(), rows = []; let dup = 0, noReason = 0, noAwb = 0;
+  for (let i = h + 1; i < grid.length; i++) {
+    const r = grid[i] || [];
+    const awb = cellText(r[ai]).replace(/\s+/g, ''), why = cellText(r[ri]);
+    if (!awb) { if (why) noAwb++; continue; }
+    const key = awb.toUpperCase();
+    if (seen.has(key)) { dup++; continue; }
+    seen.add(key);
+    if (!why) noReason++;
+    rows.push([awb, why]);
+  }
+  if (!rows.length) { say(msg, 'No AWB numbers found under the AWB column.', 'err'); return; }
+  if (rows.length > MAX_AWBS) { say(msg, 'This file has ' + fmt(rows.length) + ' AWBs. Keep it to ' + fmt(MAX_AWBS) + ' per upload.', 'err'); return; }
+
+  Object.assign(S, { rows, file: f.name, uploadId: null, nextChunk: 0, stats: { dup, noReason, noAwb, sheet: wb.SheetNames[0], sheets: wb.SheetNames.length } });
+  renderPreview(); check();
+}
+function renderPreview() {
+  const st = S.stats;
+  $('preview').hidden = false; $('drop').hidden = true; $('tplRow').hidden = true; $('tplCard').hidden = true;
+  $('pvName').textContent = S.file + (st.sheets > 1 ? '  ·  sheet “' + st.sheet + '”' : '');
+  $('pvStats').innerHTML =
+    '<span class="stat">' + fmt(S.rows.length) + ' AWBs ready</span>' +
+    (st.dup ? '<span class="stat n">' + fmt(st.dup) + ' duplicate' + (st.dup > 1 ? 's' : '') + ' removed</span>' : '') +
+    (st.noReason ? '<span class="stat w">' + fmt(st.noReason) + ' without a reason</span>' : '') +
+    (st.noAwb ? '<span class="stat n">' + fmt(st.noAwb) + ' row' + (st.noAwb > 1 ? 's' : '') + ' with no AWB skipped</span>' : '');
+  $('pvBody').innerHTML = S.rows.slice(0, 8).map((r, i) =>
+    '<tr><td class="n">' + (i + 1) + '</td><td class="awb">' + esc(r[0]) + '</td>' +
+    (r[1] ? '<td>' + esc(r[1]) + '</td>' : '<td class="blank">no reason</td>') + '</tr>').join('');
+  $('pvMore').textContent = S.rows.length > 8 ? 'Showing the first 8 of ' + fmt(S.rows.length) + ' AWBs.' : '';
+}
+function clearFile() {
+  Object.assign(S, { rows: [], file: '', stats: null, uploadId: null, nextChunk: 0 });
+  $('preview').hidden = true; $('drop').hidden = false; $('tplRow').hidden = false;
+  lockForm(false); say($('upMsg'), ''); $('btnSubmit').textContent = 'Upload & save';
+  $('prog').classList.remove('on'); check();
+}
+$('btnClear').addEventListener('click', clearFile);
+
+// submit in chunks; a failed upload resumes from the chunk that failed
+function newUploadId() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const rnd = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+  return 'RTO-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + rnd;
+}
+$('btnSubmit').addEventListener('click', async () => {
+  if (!check() || S.busy) return;
+  const m = meta(), n = S.rows.length, chunks = Math.ceil(n / CHUNK);
+  if (!S.uploadId) S.uploadId = newUploadId();
+  S.busy = true; lockForm(true); $('btnSubmit').disabled = true; $('btnSubmit').textContent = 'Uploading…';
+  say($('upMsg'), ''); $('prog').classList.add('on');
+  try {
+    let last = null;
+    for (let c = S.nextChunk; c < chunks; c++) {
+      $('progBar').style.width = Math.round(c / chunks * 100) + '%';
+      $('progTxt').textContent = 'Saving ' + fmt(Math.min((c + 1) * CHUNK, n)) + ' of ' + fmt(n) + ' AWBs…';
+      const r = await api('upload', {
+        uploadId: S.uploadId, chunk: c, chunks,
+        meta: Object.assign({ fileName: S.file, totalRows: n }, m),
+        rows: S.rows.slice(c * CHUNK, (c + 1) * CHUNK)
+      });
+      if (!r.ok) {
+        if (r.error === 'auth') { S.busy = false; signOut('Your session expired. Sign in again, then re-upload the file.'); return; }
+        throw new Error(r.message || 'The server did not accept the upload.');
+      }
+      S.nextChunk = c + 1; last = r;
+    }
+    $('progBar').style.width = '100%';
+    S.busy = false; showDone(m, last);
+  } catch (err) {
+    S.busy = false;
+    const savedSoFar = Math.min(S.nextChunk * CHUNK, n);
+    say($('upMsg'), (savedSoFar ? fmt(savedSoFar) + ' of ' + fmt(n) + ' AWBs were saved before it stopped. ' : '') + err.message + ' Press Retry to continue from where it stopped.', 'err');
+    $('btnSubmit').textContent = 'Retry upload'; $('btnSubmit').disabled = false;
+    $('btnClear').disabled = false;
+    $('prog').classList.remove('on');
+  }
+});
+function showDone(m, r) {
+  const n = S.rows.length;
+  $('doneTitle').textContent = fmt(r && r.total != null ? r.total : n) + ' AWBs saved for RTO marking';
+  const rows = [['Upload ID', S.uploadId], ['Reason', m.reason]];
+  if (m.subCategory) rows.push(['Sub-category', m.subCategory]);
+  if (m.hubName) rows.push(['Hub name', m.hubName]);
+  rows.push(['File', S.file], ['Uploaded by', S.email], ['Uploaded at', (r && r.uploadedAt) || '']);
+  $('doneList').innerHTML = rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
+  $('upForm').hidden = true; $('upDone').hidden = false; $('tplCard').hidden = true;
+  window.scrollTo(0, 0);
+}
+$('btnAgain').addEventListener('click', () => {
+  clearFile();
+  $('selReason').value = ''; $('selReason').dispatchEvent(new Event('change')); $('inHub').value = '';
+  $('upForm').hidden = false; $('upDone').hidden = true;
+});
+
+// template
+const TPL = 'AWB Number,Reason\n';
+$('btnTpl').addEventListener('click', () => { $('tplCard').hidden = !$('tplCard').hidden; if (!$('tplCard').hidden) $('tplCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+$('btnTplCopy').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText('AWB Number\tReason'); e.target.textContent = 'Copied'; }
+  catch (err) { e.target.textContent = 'Copy blocked — type the headers'; }
+  setTimeout(() => { e.target.textContent = 'Copy headers'; }, 2000);
+});
+$('btnTplDl').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([TPL], { type: 'text/csv' }));
+  a.download = 'RTO_Marking_Upload_Template.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+/* ---------- boot ---------- */
+$('demoBar').hidden = !DEMO;
+(async function boot() {
+  const t = store.get('rto_token');
+  if (t) {
+    S.token = t;
+    try { const r = await api('me'); if (r.ok) { signedIn(r); return; } } catch (e) {}
+    S.token = null; store.del('rto_token');
+  }
+  const last = store.get('rto_email'); if (last) $('inEmail').value = last;
+  show('vLogin'); showEmailStep('');
+})();
+}
+</script>
+</body>
+</html>
